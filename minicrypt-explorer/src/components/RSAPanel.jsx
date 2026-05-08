@@ -10,7 +10,7 @@ import {
  * Textbook RSA, PKCS#1 v1.5, Determinism Attack, Miller-Rabin, Carmichael.
  */
 export default function RSAPanel() {
-  const [subTab, setSubTab] = useState('keygen'); // keygen | textbook | determinism | primality
+  const [subTab, setSubTab] = useState('keygen'); // keygen | textbook | determinism | bleich | primality
   const [keyBits, setKeyBits] = useState(128);
   const [keys, setKeys] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -18,6 +18,8 @@ export default function RSAPanel() {
   const [textbookResult, setTextbookResult] = useState(null);
   const [pkcsResult, setPkcsResult] = useState(null);
   const [detResult, setDetResult] = useState(null);
+  const [detMode, setDetMode] = useState('textbook'); // textbook | pkcs
+  const [bleichResult, setBleichResult] = useState(null);
   const [primeInput, setPrimeInput] = useState('561');
   const [primeResult, setPrimeResult] = useState(null);
   const [carmResult, setCarmResult] = useState(null);
@@ -79,6 +81,19 @@ export default function RSAPanel() {
     setDetResult(determinismAttack(keys.pk, keys.sk, message));
   };
 
+  const runBleichenbacher = () => {
+    if (!keys) return;
+    setIsGenerating(true);
+    setTimeout(() => {
+      try {
+        setBleichResult(bleichenbacherDemo(keys.sk, keys.pk));
+      } catch (e) {
+        setBleichResult({ error: e.message });
+      }
+      setIsGenerating(false);
+    }, 50);
+  };
+
   const testPrime = () => {
     try {
       const n = BigInt(primeInput);
@@ -121,6 +136,7 @@ export default function RSAPanel() {
           <button className={`mode-tab ${subTab === 'keygen' ? 'mode-tab--active' : ''}`} onClick={() => setSubTab('keygen')}>🔑 Keygen</button>
           <button className={`mode-tab ${subTab === 'textbook' ? 'mode-tab--active' : ''}`} onClick={() => setSubTab('textbook')}>📝 Encrypt/Decrypt</button>
           <button className={`mode-tab ${subTab === 'determinism' ? 'mode-tab--active' : ''}`} onClick={() => setSubTab('determinism')}>⚠️ Determinism</button>
+          <button className={`mode-tab ${subTab === 'bleich' ? 'mode-tab--active' : ''}`} onClick={() => setSubTab('bleich')}>🔓 Bleichenbacher</button>
           <button className={`mode-tab ${subTab === 'primality' ? 'mode-tab--active' : ''}`} onClick={() => setSubTab('primality')}>🔬 Primality</button>
         </div>
 
@@ -244,37 +260,106 @@ export default function RSAPanel() {
                   <label className="control-label">Message (e.g. a vote "yes" or "no"):</label>
                   <input className="control-input" value={message} onChange={e => setMessage(e.target.value)} />
                 </div>
+                <div className="control-group">
+                  <label className="control-label">Mode:</label>
+                  <div className="mode-tabs" style={{ marginBottom: '0.3rem' }}>
+                    <button className={`mode-tab ${detMode === 'textbook' ? 'mode-tab--active' : ''}`} onClick={() => setDetMode('textbook')}>Textbook RSA</button>
+                    <button className={`mode-tab ${detMode === 'pkcs' ? 'mode-tab--active' : ''}`} onClick={() => setDetMode('pkcs')}>PKCS#1 v1.5</button>
+                  </div>
+                </div>
                 <button className="demo-btn" onClick={runDeterminism}>⚠️ Encrypt Twice</button>
 
-                {detResult && !detResult.error && (
-                  <div className="mall-comparison" style={{ marginTop: '0.5rem' }}>
+                {detResult && !detResult.error && detMode === 'textbook' && (
+                  <div style={{ marginTop: '0.5rem' }}>
                     <div className="mall-side mall-side--malleable">
-                      <h4 className="mall-side__title">❌ Textbook RSA</h4>
+                      <h4 className="mall-side__title">❌ Textbook RSA (Deterministic)</h4>
                       <div className="mall-side__detail">
                         <div>C₁: <code>{detResult.textbook.c1}</code></div>
                         <div>C₂: <code>{detResult.textbook.c2}</code></div>
-                        <div className={`mall-side__verdict ${detResult.textbook.identical ? 'mall-side__verdict--fail' : 'mall-side__verdict--pass'}`}>
-                          {detResult.textbook.note}
-                        </div>
                       </div>
                     </div>
-                    <div className="mall-side mall-side--secure">
-                      <h4 className="mall-side__title">✅ PKCS#1 v1.5</h4>
-                      <div className="mall-side__detail">
-                        <div>C₁: <code>{detResult.pkcs15.c1}</code></div>
-                        <div>C₂: <code>{detResult.pkcs15.c2}</code></div>
-                        {!detResult.pkcs15.tooSmall && <div>PS₁: <code>{detResult.pkcs15.ps1}</code></div>}
-                        {!detResult.pkcs15.tooSmall && <div>PS₂: <code>{detResult.pkcs15.ps2}</code></div>}
-                        <div className={`mall-side__verdict ${detResult.pkcs15.identical ? 'mall-side__verdict--fail' : 'mall-side__verdict--pass'}`}>
-                          {detResult.pkcs15.note}
-                        </div>
-                      </div>
+                    <div className={`dh-match ${detResult.textbook.identical ? 'dh-match--no' : 'dh-match--yes'}`}>
+                      {detResult.textbook.identical
+                        ? '🚨 Identical ciphertexts: plaintext leaked!'
+                        : '✅ Different ciphertexts (unexpected for textbook RSA).'}
                     </div>
                   </div>
                 )}
+
+                {detResult && !detResult.error && detMode === 'pkcs' && (
+                  <div style={{ marginTop: '0.5rem' }}>
+                    <div className="mall-side mall-side--secure">
+                      <h4 className="mall-side__title">✅ PKCS#1 v1.5 (Randomized)</h4>
+                      <div className="mall-side__detail">
+                        <div>C₁: <code>{detResult.pkcs15.c1}</code></div>
+                        <div>C₂: <code>{detResult.pkcs15.c2}</code></div>
+                        {!detResult.pkcs15.tooSmall && (
+                          <div style={{ marginTop: '0.3rem', background: 'rgba(255,255,255,0.04)', padding: '0.3rem', borderRadius: '4px' }}>
+                            <strong>Padding bytes (PS):</strong>
+                            <div>PS₁: <code>{detResult.pkcs15.ps1}</code></div>
+                            <div>PS₂: <code>{detResult.pkcs15.ps2}</code></div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className={`dh-match ${detResult.pkcs15.identical ? 'dh-match--no' : 'dh-match--yes'}`}>
+                      {detResult.pkcs15.identical
+                        ? '🚨 Identical ciphertexts (should not happen with proper randomness).'
+                        : '✅ Different ciphertexts each time — PKCS#1 v1.5 randomized padding prevents determinism.'}
+                    </div>
+                  </div>
+                )}
+
                 {detResult?.error && (
                   <div className="test-result test-result--fail" style={{ marginTop: '0.5rem' }}>
                     <div className="test-result__detail">{detResult.error}</div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Bleichenbacher Oracle */}
+        {subTab === 'bleich' && (
+          <div className="demo-steps">
+            <h3 className="demo-steps__title">Bleichenbacher Padding Oracle (Simplified)</h3>
+            <div style={{ background: 'rgba(255,255,255,0.04)', padding: '0.5rem', borderRadius: '6px', marginBottom: '0.5rem', fontSize: '0.72rem', lineHeight: 1.5 }}>
+              <strong>🚨 Attack:</strong> Given a ciphertext and a padding-validation oracle (which tells if decryption 
+              yields valid PKCS#1 v1.5 format), an adaptive attacker can recover the plaintext.
+              <br/><strong>📝 Demo:</strong> We encrypt "Hello", then show the oracle accepts the real ciphertext 
+              but rejects random ones. This is why PKCS#1 v1.5 is <em>not</em> CCA-secure.
+            </div>
+            {!keys && <p className="demo-comparison__note">⚠️ Generate keys first in the Keygen tab.</p>}
+            {keys && (
+              <>
+                <button className="demo-btn" onClick={runBleichenbacher} disabled={isGenerating}>
+                  {isGenerating ? '⏳ Running...' : '🔓 Run Padding Oracle Demo'}
+                </button>
+
+                {bleichResult && !bleichResult.error && (
+                  <div style={{ marginTop: '0.5rem' }}>
+                    <div className="test-result test-result--pass">
+                      <div className="test-result__header">
+                        <span className="test-result__status">Padding Oracle Results</span>
+                      </div>
+                      <div className="test-result__detail">
+                        <div>Original ciphertext → Oracle: <strong style={{ color: 'var(--green)' }}>{bleichResult.originalValid ? '✅ VALID (0x00 0x02 header)' : '❌ INVALID'}</strong></div>
+                        <div>Random ciphertexts → Oracle rejects: <strong>{bleichResult.randomInvalidRate}</strong></div>
+                      </div>
+                    </div>
+                    <div className="dh-match dh-match--no" style={{ marginTop: '0.3rem' }}>
+                      ⚠️ {bleichResult.note}
+                    </div>
+                    <div style={{ marginTop: '0.4rem', fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                      In a full Bleichenbacher attack, the adversary uses ~1M adaptive oracle queries to 
+                      narrow down the plaintext range. This oracle leakage makes PKCS#1 v1.5 CCA-insecure.
+                    </div>
+                  </div>
+                )}
+                {bleichResult?.error && (
+                  <div className="test-result test-result--fail" style={{ marginTop: '0.5rem' }}>
+                    <div className="test-result__detail">{bleichResult.error}</div>
                   </div>
                 )}
               </>

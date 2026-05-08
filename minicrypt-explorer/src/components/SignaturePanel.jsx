@@ -18,6 +18,8 @@ export default function SignaturePanel() {
   const [tamperResult, setTamperResult] = useState(null);
   const [forgeryResult, setForgeryResult] = useState(null);
   const [eufResult, setEufResult] = useState(null);
+  const [m1Input, setM1Input] = useState('42');
+  const [m2Input, setM2Input] = useState('7');
 
   const generateKeys = () => {
     setIsGenerating(true);
@@ -50,7 +52,7 @@ export default function SignaturePanel() {
     if (!keys) return;
     setIsGenerating(true);
     setTimeout(() => {
-      setForgeryResult(multiplicativeForgery(keys.sk, keys.vk));
+      setForgeryResult(multiplicativeForgery(keys.sk, keys.vk, BigInt(m1Input || '42'), BigInt(m2Input || '7')));
       setIsGenerating(false);
     }, 50);
   };
@@ -59,7 +61,7 @@ export default function SignaturePanel() {
     if (!keys) return;
     setIsGenerating(true);
     setTimeout(() => {
-      setEufResult(eufCmaGame(keys.sk, keys.vk, 20));
+      setEufResult(eufCmaGame(keys.sk, keys.vk, 50));
       setIsGenerating(false);
     }, 50);
   };
@@ -177,6 +179,14 @@ export default function SignaturePanel() {
             {!keys && <p className="demo-comparison__note">⚠️ Generate keys first in Sign & Verify tab.</p>}
             {keys && (
               <>
+                <div className="control-group">
+                  <label className="control-label">m₁ (integer):</label>
+                  <input className="control-input" value={m1Input} onChange={e => setM1Input(e.target.value)} />
+                </div>
+                <div className="control-group">
+                  <label className="control-label">m₂ (integer):</label>
+                  <input className="control-input" value={m2Input} onChange={e => setM2Input(e.target.value)} />
+                </div>
                 <button className="demo-btn" onClick={runForgery} disabled={isGenerating}>
                   ⚠️ Run Multiplicative Forgery
                 </button>
@@ -219,7 +229,7 @@ export default function SignaturePanel() {
           <div className="demo-steps">
             <h3 className="demo-steps__title">EUF-CMA Signing Oracle Game</h3>
             <p className="demo-comparison__note">
-              Adversary queries signing oracle 20 times, then attempts 5 forgeries.
+              Adversary queries signing oracle 50 times, then attempts 5 forgeries.
               Without the private key, all forgery attempts should fail.
             </p>
             {!keys && <p className="demo-comparison__note">⚠️ Generate keys first in Sign & Verify tab.</p>}

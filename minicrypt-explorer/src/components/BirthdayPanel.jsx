@@ -6,9 +6,10 @@ import { toyHash, naiveBirthdayAttack, floydBirthdayAttack, attackToyHashes, att
  * "Live Birthday Attack" — n slider, live attack, collision display, curve overlay.
  */
 export default function BirthdayPanel() {
-  const [subTab, setSubTab] = useState('attack'); // attack | curve | context
+  const [subTab, setSubTab] = useState('attack'); // attack | curve | toyhash | context
   const [nBits, setNBits] = useState(12);
   const [isRunning, setIsRunning] = useState(false);
+  const [liveCount, setLiveCount] = useState(0);
   const [attackResult, setAttackResult] = useState(null);
   const [toyResults, setToyResults] = useState(null);
   const [dlpResult, setDlpResult] = useState(null);
@@ -20,15 +21,18 @@ export default function BirthdayPanel() {
   const runAttack = useCallback(() => {
     setIsRunning(true);
     setAttackResult(null);
+    setLiveCount(0);
     setTimeout(() => {
       const hashFn = (input) => toyHash(input, nBits);
       let result;
+      const onProgress = (count) => setLiveCount(count);
       if (method === 'naive') {
-        result = naiveBirthdayAttack(hashFn, expected * 10);
+        result = naiveBirthdayAttack(hashFn, expected * 10, onProgress);
       } else {
         result = floydBirthdayAttack(hashFn, 'seed_0');
       }
       result.ratio = result.found ? (result.evaluations / expected).toFixed(2) : '—';
+      setLiveCount(result.evaluations);
       setAttackResult(result);
       setIsRunning(false);
     }, 50);
@@ -53,7 +57,7 @@ export default function BirthdayPanel() {
   const runCurve = () => {
     setIsRunning(true);
     setTimeout(() => {
-      setCurveData(birthdayCurve(nBits, 50));
+      setCurveData(birthdayCurve(nBits, 100));
       setIsRunning(false);
     }, 50);
   };
@@ -72,6 +76,7 @@ export default function BirthdayPanel() {
         <div className="mode-tabs">
           <button className={`mode-tab ${subTab === 'attack' ? 'mode-tab--active' : ''}`} onClick={() => setSubTab('attack')}>🎂 Live Attack</button>
           <button className={`mode-tab ${subTab === 'curve' ? 'mode-tab--active' : ''}`} onClick={() => setSubTab('curve')}>📈 Birthday Curve</button>
+          <button className={`mode-tab ${subTab === 'toyhash' ? 'mode-tab--active' : ''}`} onClick={() => setSubTab('toyhash')}>🧪 Toy Hash</button>
           <button className={`mode-tab ${subTab === 'context' ? 'mode-tab--active' : ''}`} onClick={() => setSubTab('context')}>🔬 MD5 / SHA-1</button>
         </div>
 
@@ -98,13 +103,20 @@ export default function BirthdayPanel() {
               <button className="demo-btn" onClick={runAttack} disabled={isRunning}>
                 {isRunning ? '⏳ Running...' : '🎂 Run Attack'}
               </button>
-              <button className="demo-btn demo-btn--secondary" onClick={runToyBenchmark} disabled={isRunning}>
-                📊 Benchmark n={'{8,10,12,14,16}'}
-              </button>
               <button className="demo-btn demo-btn--secondary" onClick={runDLPAttack} disabled={isRunning}>
                 🔐 Attack DLP Hash (n=16)
               </button>
             </div>
+
+            {/* Live Counter */}
+            {(isRunning || liveCount > 0) && (
+              <div className="demo-step-mini" style={{ marginTop: '0.3rem' }}>
+                <span className="demo-step-mini__label">📊 Hashes computed</span>
+                <code className="demo-step-mini__hex" style={{ color: isRunning ? 'var(--gold)' : 'var(--green)' }}>
+                  {liveCount} {isRunning ? '(computing...)' : ''}
+                </code>
+              </div>
+            )}
 
             {/* Single attack result */}
             {attackResult && attackResult.found && (
@@ -122,31 +134,6 @@ export default function BirthdayPanel() {
               </div>
             )}
 
-            {/* Toy benchmark */}
-            {toyResults && (
-              <div className="demo-steps" style={{ marginTop: '0.75rem' }}>
-                <h4 className="demo-steps__title">Benchmark: Evaluations vs 2^(n/2)</h4>
-                <div className="signed-list__scroll" style={{ maxHeight: '200px' }}>
-                  <table className="birthday-table">
-                    <thead>
-                      <tr><th>n</th><th>2^(n/2)</th><th>Naive evals</th><th>Ratio</th><th>Floyd evals</th><th>Ratio</th></tr>
-                    </thead>
-                    <tbody>
-                      {toyResults.map(r => (
-                        <tr key={r.n}>
-                          <td>{r.n}</td>
-                          <td>{r.expected}</td>
-                          <td>{r.naive.evaluations}</td>
-                          <td className={parseFloat(r.naive.ratio) < 3 ? 'birthday-table__good' : ''}>{r.naive.ratio}×</td>
-                          <td>{r.floyd.evaluations}</td>
-                          <td className={parseFloat(r.floyd.ratio) < 10 ? 'birthday-table__good' : ''}>{r.floyd.ratio}×</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
 
             {/* DLP attack result */}
             {dlpResult && dlpResult.found && (
@@ -179,7 +166,7 @@ export default function BirthdayPanel() {
               </div>
             </div>
             <button className="demo-btn" onClick={runCurve} disabled={isRunning}>
-              {isRunning ? '⏳ Running 50 trials...' : '📈 Generate Curve (50 trials)'}
+              {isRunning ? '⏳ Running 100 trials...' : '📈 Generate Curve (100 trials)'}
             </button>
 
             {curveData && (
@@ -213,9 +200,72 @@ export default function BirthdayPanel() {
                       </div>
                     );
                   })}
+                  {/* Vertical marker at 2^(n/2) */}
+                  <div className="birthday-chart__row" style={{ borderTop: '2px dashed var(--gold)', position: 'relative' }}>
+                    <span className="birthday-chart__k" style={{ color: 'var(--gold)', fontWeight: 700 }}>▼ {curveData.expected}</span>
+                    <div className="birthday-chart__bars" style={{ justifyContent: 'center' }}>
+                      <span style={{ fontSize: '0.6rem', color: 'var(--gold)' }}>Expected collision point: 2^({nBits}/2) = {curveData.expected}</span>
+                    </div>
+                    <span className="birthday-chart__pct" style={{ color: 'var(--gold)' }}>~50%</span>
+                  </div>
                   <div className="birthday-chart__legend">
                     <span className="birthday-chart__legend-emp">■ Empirical</span>
                     <span className="birthday-chart__legend-theory">■ Theoretical 1-e^(-k²/2^n)</span>
+                    <span style={{ color: 'var(--gold)', fontSize: '0.65rem' }}>▼ Expected 2^(n/2)</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Toy Hash Tab */}
+        {subTab === 'toyhash' && (
+          <div className="demo-steps">
+            <h3 className="demo-steps__title">Attack Your Own Toy Hash (n = 8, 10, 12, 14, 16)</h3>
+            <p className="demo-comparison__note" style={{ marginBottom: '0.5rem' }}>
+              Run both Naive and Floyd attacks on deliberately weak hash functions. Compare empirical evaluations with 2^(n/2).
+            </p>
+            <button className="demo-btn" onClick={runToyBenchmark} disabled={isRunning}>
+              {isRunning ? '⏳ Running...' : '🧪 Run Multi-n Benchmark'}
+            </button>
+
+            {toyResults && (
+              <div style={{ marginTop: '0.75rem' }}>
+                <table className="birthday-table">
+                  <thead>
+                    <tr><th>n (bits)</th><th>2^(n/2)</th><th>Naive evals</th><th>Ratio</th><th>Floyd evals</th><th>Ratio</th></tr>
+                  </thead>
+                  <tbody>
+                    {toyResults.map(r => (
+                      <tr key={r.n}>
+                        <td>{r.n}</td>
+                        <td>{r.expected}</td>
+                        <td>{r.naive.evaluations}</td>
+                        <td className={parseFloat(r.naive.ratio) < 3 ? 'birthday-table__good' : ''}>{r.naive.ratio}×</td>
+                        <td>{r.floyd.evaluations}</td>
+                        <td className={parseFloat(r.floyd.ratio) < 10 ? 'birthday-table__good' : ''}>{r.floyd.ratio}×</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {/* Visual bar comparison */}
+                <div style={{ marginTop: '0.5rem' }}>
+                  <h4 className="demo-steps__title">Evaluations vs 2^(n/2) — Visual</h4>
+                  {toyResults.map(r => (
+                    <div key={r.n} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.25rem', fontSize: '0.7rem' }}>
+                      <span style={{ width: '3rem', textAlign: 'right', fontWeight: 600 }}>n={r.n}</span>
+                      <div style={{ flex: 1, display: 'flex', height: '14px', background: 'rgba(255,255,255,0.05)', borderRadius: '3px', overflow: 'hidden', position: 'relative' }}>
+                        <div style={{ width: `${Math.min(100, (r.naive.evaluations / (r.expected * 3)) * 100)}%`, background: 'var(--green)', height: '100%' }} />
+                        <div style={{ position: 'absolute', left: `${Math.min(100, (r.expected / (r.expected * 3)) * 100)}%`, top: 0, bottom: 0, width: '2px', background: 'var(--gold)' }} />
+                      </div>
+                      <span style={{ width: '5rem', fontSize: '0.6rem' }}>{r.naive.evaluations}/{r.expected}</span>
+                    </div>
+                  ))}
+                  <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                    <span style={{ color: 'var(--green)' }}>■</span> Empirical &nbsp;
+                    <span style={{ color: 'var(--gold)' }}>|</span> Expected 2^(n/2)
                   </div>
                 </div>
               </div>

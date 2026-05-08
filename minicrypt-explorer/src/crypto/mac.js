@@ -230,11 +230,10 @@ export function eufCMAGame(macType = 'CBC', numSigned = 50) {
  *
  * This uses a simplified demo showing the concept.
  */
-export function lengthExtensionDemo(keyHex) {
+export function lengthExtensionDemo(keyHex, originalMsg = 'Transfer $100!!', suffix = ' to Evil Corp') {
   const key = hexToBytes(normalizeKeyHex(keyHex));
 
   // Naive MAC: t = AES_k(m) — simplified single-block demo
-  const originalMsg = 'Transfer $100!!';
   const originalMsgBytes = stringToBytes(originalMsg);
   const paddedOriginal = new Uint8Array(16);
   paddedOriginal.set(originalMsgBytes.slice(0, 16));
@@ -242,9 +241,6 @@ export function lengthExtensionDemo(keyHex) {
   // Compute naive "hash": AES_k(m)
   const originalTag = aesEncrypt(paddedOriginal, key);
   const originalTagHex = bytesToHex(originalTag);
-
-  // Attacker's suffix
-  const suffix = ' to Evil Corp';
 
   // In a real length-extension attack on Merkle-Damgård, the attacker
   // uses the hash output as internal state and continues hashing.

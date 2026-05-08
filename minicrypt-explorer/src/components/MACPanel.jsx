@@ -20,7 +20,7 @@ export default function MACPanel() {
 
   // Demo: sign a message
   const [demoMsg, setDemoMsg] = useState('Hello MAC World!');
-  const [demoKeyHex] = useState(() => bytesToHex(randomKey()));
+  const [demoKeyHex, setDemoKeyHex] = useState(() => bytesToHex(randomKey()));
   const [demoTag, setDemoTag] = useState('');
 
   const handleSign = () => {
@@ -39,10 +39,12 @@ export default function MACPanel() {
   const startGame = () => {
     const game = eufCMAGame(macType, 50);
     gameRef.current = game;
-    setSignedPairs(game.signedPairs.slice(0, 20)); // show first 20
+    setSignedPairs(game.signedPairs); // show all 50
+    setDemoKeyHex(game.keyHex); // use the game's key for Sign & Verify too
     setForgeryResults([]);
     setForgeMsg('');
     setForgeTag('');
+    setDemoTag('');
   };
 
   const handleForgery = () => {
@@ -58,8 +60,10 @@ export default function MACPanel() {
   };
 
   // Length extension
+  const [lenExtMsg, setLenExtMsg] = useState('Transfer $100!!');
+  const [lenExtSuffix, setLenExtSuffix] = useState(' to Evil Corp');
   const handleLenExt = () => {
-    const result = lengthExtensionDemo(demoKeyHex);
+    const result = lengthExtensionDemo(demoKeyHex, lenExtMsg, lenExtSuffix);
     setLenExtResult(result);
   };
 
@@ -115,7 +119,7 @@ export default function MACPanel() {
             {signedPairs.length > 0 && (
               <>
                 <div className="signed-list">
-                  <h4 className="signed-list__title">Signed Messages (showing 20 of 50)</h4>
+                  <h4 className="signed-list__title">Signed Messages ({signedPairs.length} of 50)</h4>
                   <div className="signed-list__scroll">
                     {signedPairs.map((p, i) => (
                       <div key={i} className="signed-list__item">
@@ -176,6 +180,14 @@ export default function MACPanel() {
             <p className="demo-comparison__note" style={{ marginBottom: '0.5rem' }}>
               Naive MAC: t = H(k ∥ m). Attacker can extend to H(k ∥ m ∥ pad ∥ m') using only t.
             </p>
+            <div className="control-group">
+              <label className="control-label">Original message (max 16 chars):</label>
+              <input className="control-input" value={lenExtMsg} onChange={e => setLenExtMsg(e.target.value)} spellCheck="false" maxLength={16} />
+            </div>
+            <div className="control-group">
+              <label className="control-label">Attacker suffix:</label>
+              <input className="control-input" value={lenExtSuffix} onChange={e => setLenExtSuffix(e.target.value)} spellCheck="false" maxLength={16} />
+            </div>
             <button className="demo-btn" onClick={handleLenExt}>⚔️ Run Length-Extension Attack</button>
 
             {lenExtResult && (

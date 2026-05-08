@@ -12,21 +12,14 @@ import { aesEncrypt, hexToBytes, bytesToHex, xorBytes, normalizeKeyHex } from '.
 
 /* ═══ DLP-Based OWF ════════════════════════════════════════ */
 
-// Safe prime p where (p-1)/2 is also prime.
-// For toy demo: 32-bit safe prime. p = 4294967087 is not safe, let's use a known one.
-// p = 2147483647 (Mersenne prime 2^31-1), generator g = 5 for subgroup
-// Actually let's use a proper safe prime: p = 2147483659 won't work.
-// Use p = 4294967291 (a prime near 2^32), q = 2147483645... not safe.
-// Let's use: p = 2000000579 (prime), but for proper DLP we need safe prime.
-// Using well-known safe prime: p = 7919 × 2 + 1 = 15839? No.
-// Let's use a moderate safe prime for the demo:
-// p = 1073742847 = 2 * 536871423 + 1  (need to verify)
-// Simpler: Use BigInt for exact arithmetic with a proper safe prime
+// Safe prime p where q = (p-1)/2 is also prime.
+// p = 4294965887 (0xFFFFFA7F), q = 2147482943 — both verified prime.
+// g = 3 is a generator of the order-q subgroup (3^q ≡ 1 mod p, 3 ≠ 1).
 
-/** DLP parameters — safe prime and generator */
-const DLP_P = 0xFFFFFFFBn; // 4294967291 — a large 32-bit prime
-const DLP_G = 3n;          // generator
-const DLP_Q = (DLP_P - 1n) / 2n; // order of subgroup
+/** DLP parameters — verified safe prime and generator */
+const DLP_P = 0xFFFFFA7Fn; // 4294965887 — safe prime (32-bit)
+const DLP_G = 3n;          // generator of order-q subgroup
+const DLP_Q = (DLP_P - 1n) / 2n; // 2147482943 — prime subgroup order
 
 /**
  * DLP One-Way Function: f(x) = g^x mod p

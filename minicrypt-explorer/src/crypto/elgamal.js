@@ -187,3 +187,104 @@ export function cpaGame(pk, trials = 100) {
     note: `Adversary got ${correct}/${trials} correct (advantage ≈ ${Math.abs(correct / trials - 0.5).toFixed(3)}). Under DDH, advantage should be ≈ 0.`,
   };
 }
+
+/* ═══ Interface Aliases (Requirement #5) ═════════════════ */
+
+/**
+ * Enc(pk, m) — required interface alias for elgamalEnc.
+ */
+export const Enc = elgamalEnc;
+
+/**
+ * Dec(sk, c1, c2) — required interface alias for elgamalDec.
+ */
+export const Dec = elgamalDec;
+
+/* ═══ Tiny Group Distinguisher (Requirement #4) ═════════ */
+
+/**
+ * Demonstrate CPA attack on tiny group where DDH is easy.
+ * Uses q ≈ 2^10 so brute-force DLP is trivial → distinguisher succeeds.
+ */
+export function tinyGroupCpaGame(trials = 100) {
+  // Tiny group: p = 2039 (prime), q = 1019 ((p-1)/2, also prime → safe prime)
+  const tinyP = 2039n;
+  const tinyQ = 1019n;
+  const tinyG = 4n; // generator of order-q subgroup
+
+  // Keygen in tiny group
+  const x = BigInt(Math.floor(Math.random() * Number(tinyQ - 2n)) + 2);
+  const h = modPow(tinyG, x, tinyP);
+  // Brute-force DLP: find x such that g^x = h (feasible since q ≈ 1000)
+  let recoveredX = 0n;
+  for (let i = 0n; i < tinyQ; i++) {
+    if (modPow(tinyG, i, tinyP) === h) {
+      recoveredX = i;
+      break;
+    }
+  }
+
+  // Now adversary can decrypt any ciphertext → win CPA game with advantage ~1
+  let correct = 0;
+  for (let t = 0; t < trials; t++) {
+    const m0 = BigInt(Math.floor(Math.random() * Number(tinyQ - 2n)) + 2);
+    const m1 = BigInt(Math.floor(Math.random() * Number(tinyQ - 2n)) + 2);
+    const b = Math.random() < 0.5 ? 0 : 1;
+    const mb = b === 0 ? m0 : m1;
+
+    const r = BigInt(Math.floor(Math.random() * Number(tinyQ - 2n)) + 2);
+    const c1 = modPow(tinyG, r, tinyP);
+    const c2 = (mb * modPow(h, r, tinyP)) % tinyP;
+
+    // Adversary decrypts using recovered x
+    const s = modPow(c1, recoveredX, tinyP);
+    const sInv = modPow(s, tinyP - 2n, tinyP);
+    const decM = (c2 * sInv) % tinyP;
+
+    const guess = decM === m0 ? 0 : 1;
+    if (guess === b) correct++;
+  }
+
+  return {
+    tinyP: tinyP.toString(),
+    tinyQ: tinyQ.toString(),
+    recoveredX: recoveredX.toString(),
+    trials,
+    correct,
+    advantage: Math.abs(correct / trials - 0.5).toFixed(3),
+    note: `Tiny group (q ≈ 2^10): DLP solved by brute force. Adversary got ${correct}/${trials} correct (advantage ≈ ${Math.abs(correct / trials - 0.5).toFixed(3)}).`,
+  };
+}
+
+/* ═══ CCA Failure Demo ═══════════════════════════════════ */
+
+/**
+ * Demonstrate CCA failure: attacker modifies ciphertext via
+ * the decryption oracle to learn the plaintext.
+ */
+export function ccaFailDemo(pk, sk, m) {
+  m = BigInt(m);
+  const { c1, c2 } = elgamalEnc(pk, m);
+
+  // Attacker multiplies c2 by factor=2, submits to decryption oracle
+  const factor = 2n;
+  const c2Mod = (c2 * factor) % pk.p;
+
+  // Decryption oracle returns 2m (attacker recovers m by dividing)
+  const oracleResponse = elgamalDec(sk, c1, c2Mod, pk.p);
+  const recoveredM = (oracleResponse * modPow(factor, pk.p - 2n, pk.p)) % pk.p;
+
+  return {
+    originalM: m.toString(),
+    c1: c1.toString(16),
+    c2_original: c2.toString(16),
+    c2_modified: c2Mod.toString(16),
+    oracleResponse: oracleResponse.toString(),
+    recoveredM: recoveredM.toString(),
+    success: recoveredM === m,
+    note: recoveredM === m
+      ? '⚠️ CCA BROKEN: Attacker sent (c₁, 2·c₂) to decryption oracle → got 2m → recovered m.'
+      : '❌ Recovery failed (unexpected).',
+  };
+}
+

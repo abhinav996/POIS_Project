@@ -183,9 +183,19 @@ export default function OTPanel() {
                   <span className="test-result__status">Receiver Privacy (Task 2)</span>
                 </div>
                 <div className="test-result__detail">
-                  <div>Sender's guesses: {recvPrivacy.correct}/{recvPrivacy.trials}</div>
-                  <div>Advantage: {recvPrivacy.advantage}</div>
-                  <div style={{ fontStyle: 'italic' }}>{recvPrivacy.note}</div>
+                  <div style={{ background: 'rgba(255,255,255,0.04)', padding: '0.4rem', borderRadius: '4px', marginBottom: '0.3rem', fontSize: '0.7rem' }}>
+                    <strong>Why it works:</strong> Given (pk₀, pk₁), the sender cannot determine b because pk₁₋ᵦ 
+                    was constructed <em>without a trapdoor</em> — both keys are computationally indistinguishable 
+                    under the DDH assumption. Each pkᵢ.h is a random group element of the form g^x mod p.
+                  </div>
+                  <div>Sender's guesses: <strong>{recvPrivacy.correct}/{recvPrivacy.trials}</strong></div>
+                  <div>Advantage: <strong>{recvPrivacy.advantage}</strong> (should be ≈ 0 under DDH)</div>
+                  <div>Expected by random guessing: {Math.round(recvPrivacy.trials / 2)}/{recvPrivacy.trials}</div>
+                  <div style={{ marginTop: '0.2rem', fontSize: '0.65rem' }}>
+                    Both pk₀.h and pk₁.h are elements of the order-q subgroup of ℤ*_p. 
+                    Distinguishing them requires solving DDH, which is computationally hard for q ≈ 2³¹.
+                  </div>
+                  <div style={{ fontStyle: 'italic', marginTop: '0.2rem' }}>{recvPrivacy.note}</div>
                 </div>
               </div>
             )}
@@ -196,10 +206,27 @@ export default function OTPanel() {
                   <span className="test-result__status">Sender Privacy (Task 3)</span>
                 </div>
                 <div className="test-result__detail">
-                  <div>Receiver correctly got: m_{sendPrivacy.b} = {sendPrivacy.m_b_correct}</div>
-                  <div>Brute-force on C_{1 - sendPrivacy.b}: {sendPrivacy.bruteForce.found ? 'FOUND' : 'FAILED'}</div>
-                  <div>Search: {sendPrivacy.bruteForce.searchSpace} keys, {sendPrivacy.bruteForce.timeMs} ms</div>
-                  <div style={{ fontStyle: 'italic' }}>{sendPrivacy.note}</div>
+                  <div style={{ background: 'rgba(255,255,255,0.04)', padding: '0.4rem', borderRadius: '4px', marginBottom: '0.3rem', fontSize: '0.7rem' }}>
+                    <strong>Why it works:</strong> The receiver has no sk₁₋ᵦ (it was never generated). 
+                    Decrypting C₁₋ᵦ requires solving the DLP on pk₁₋ᵦ.h = g^x to recover x, 
+                    which is infeasible for large parameters.
+                  </div>
+                  <div>Choice bit b = {sendPrivacy.b}</div>
+                  <div>Receiver correctly got: m_{sendPrivacy.b} = <strong>{sendPrivacy.m_b_correct}</strong></div>
+                  <div style={{ marginTop: '0.2rem' }}>
+                    <strong>Brute-force attempt on C_{'{'}1-{sendPrivacy.b}{'}'}:</strong>
+                  </div>
+                  <div>Search space: [2, {sendPrivacy.bruteForce.searchSpace}] candidate secret keys</div>
+                  <div>Time: {sendPrivacy.bruteForce.timeMs} ms</div>
+                  <div>Result: {sendPrivacy.bruteForce.found 
+                    ? <span style={{ color: 'var(--red)' }}>Found (small parameters!)</span> 
+                    : <span style={{ color: 'var(--green)' }}>Not found — DLP hard</span>}
+                  </div>
+                  <div style={{ fontSize: '0.65rem', marginTop: '0.2rem' }}>
+                    Full DLP on q ≈ 2³¹ requires ~2³¹ steps. At 10⁹ ops/sec: ~2.1 seconds.
+                    At real parameters (q ≈ 2²⁵⁶): computationally infeasible.
+                  </div>
+                  <div style={{ fontStyle: 'italic', marginTop: '0.2rem' }}>{sendPrivacy.note}</div>
                 </div>
               </div>
             )}

@@ -19,7 +19,9 @@ export default function CRTPanel() {
 
   // Håstad state
   const [hastadResult, setHastadResult] = useState(null);
+  const [cubeRootResult, setCubeRootResult] = useState(null);
   const [paddedResult, setPaddedResult] = useState(null);
+  const [paddedCubeResult, setPaddedCubeResult] = useState(null);
   const [usePadding, setUsePadding] = useState(false);
 
   // Garner state
@@ -74,14 +76,14 @@ export default function CRTPanel() {
 
   const runVerify = () => {
     if (!garnerKeys) return;
-    setVerifyResult(verifyCRTDecryption(garnerKeys, 20));
+    setVerifyResult(verifyCRTDecryption(garnerKeys, 100));
   };
 
   const runBench = () => {
     if (!garnerKeys) return;
     setIsRunning(true);
     setTimeout(() => {
-      setBenchResult(benchDecryption(garnerKeys, 200));
+      setBenchResult(benchDecryption(garnerKeys, 1000));
       setIsRunning(false);
     }, 50);
   };
@@ -141,10 +143,22 @@ export default function CRTPanel() {
 
             <div className="demo-controls-row">
               <button className="demo-btn" onClick={runHastad} disabled={isRunning}>
-                {isRunning ? '⏳ Running...' : '💥 Run Textbook Attack'}
+                {isRunning ? '⏳ Running...' : '💥 Run CRT (Step 1)'}
               </button>
+              <button className="demo-btn demo-btn--secondary" onClick={() => {
+                if (hastadResult && hastadResult.attack) setCubeRootResult({ m: hastadResult.attack.m, recovered: hastadResult.attack.recovered, success: hastadResult.attack.success });
+              }} disabled={!hastadResult || hastadResult.error}>
+                ∛ Cube Root (Step 2)
+              </button>
+            </div>
+            <div className="demo-controls-row" style={{ marginTop: '0.3rem' }}>
               <button className="demo-btn demo-btn--secondary" onClick={runPadded} disabled={isRunning}>
                 🔒 Run with PKCS Padding
+              </button>
+              <button className="demo-btn demo-btn--secondary" onClick={() => {
+                if (paddedResult && !paddedResult.error) setPaddedCubeResult({ cubeRootIsExact: paddedResult.cubeRootIsExact, attackRecovered: paddedResult.attackRecovered });
+              }} disabled={!paddedResult || paddedResult.error}>
+                ∛ Cube Root (PKCS)
               </button>
             </div>
 
@@ -162,17 +176,30 @@ export default function CRTPanel() {
                 </div>
 
                 <div className="mall-side mall-side--malleable" style={{ marginTop: '0.5rem' }}>
-                  <h4 className="mall-side__title">🕵️ Attacker (Håstad)</h4>
+                  <h4 className="mall-side__title">🕵️ Attacker — CRT Result</h4>
                   <div className="dh-result__row"><span>CRT → m³ =</span><code>{fmt(hastadResult.attack.mPowE)}</code></div>
-                  <div className="dh-result__row"><span>∛(m³) =</span><code>{hastadResult.attack.m.toString()}</code></div>
-                  <div className="dh-result__row dh-result__row--key"><span>Recovered:</span><code>"{hastadResult.attack.recovered}"</code></div>
+                  {!cubeRootResult && (
+                    <div style={{ color: 'var(--gold)', fontWeight: 600, marginTop: '0.3rem' }}>
+                      👆 Click "∛ Cube Root" to recover plaintext...
+                    </div>
+                  )}
                 </div>
 
-                <div className={`dh-match ${hastadResult.attack.success ? 'dh-match--no' : 'dh-match--yes'}`}>
-                  {hastadResult.attack.success
-                    ? `⚠️ Attack SUCCEEDED: plaintext "${hastadResult.attack.recovered}" recovered without any private key!`
-                    : '✅ Attack failed.'}
-                </div>
+                {cubeRootResult && (
+                  <div style={{ marginTop: '0.3rem' }}>
+                    <div className="mall-side mall-side--malleable">
+                      <h4 className="mall-side__title">∛ Cube Root Result</h4>
+                      <div className="dh-result__row"><span>∛(m³) =</span><code>{cubeRootResult.m?.toString()}</code></div>
+                      <div className="dh-result__row dh-result__row--key"><span>Recovered:</span><code>"{cubeRootResult.recovered}"</code></div>
+                    </div>
+                    <div className={`dh-match ${cubeRootResult.success ? 'dh-match--no' : 'dh-match--yes'}`}>
+                      {cubeRootResult.success
+                        ? `⚠️ Attack SUCCEEDED: plaintext "${cubeRootResult.recovered}" recovered without any private key!`
+                        : '✅ Attack failed.'}
+                    </div>
+                  </div>
+                )}
+
                 <div className="demo-step-mini" style={{ marginTop: '0.3rem' }}>
                   <span className="demo-step-mini__label">Max safe message</span>
                   <code className="demo-step-mini__hex">{hastadResult.maxMessageBytes} bytes for these moduli</code>
@@ -185,21 +212,33 @@ export default function CRTPanel() {
               </div>
             )}
 
-            {/* Padded Attack Result */}
             {paddedResult && !paddedResult.error && (
               <div style={{ marginTop: '0.5rem' }}>
                 <div className="mall-side mall-side--secure">
-                  <h4 className="mall-side__title">🔒 PKCS#1 v1.5 Padded Attack</h4>
+                  <h4 className="mall-side__title">🔒 PKCS#1 v1.5 — CRT Result</h4>
                   <div className="dh-result__row"><span>Padding differ:</span><code>{paddedResult.paddingsDiffer ? 'Yes ✓' : 'No'}</code></div>
                   {paddedResult.ps.map((p, i) => (
                     <div key={i} className="dh-result__row"><span>PS[{i}]:</span><code>{p.ps}</code></div>
                   ))}
-                  <div className="dh-result__row"><span>Cube root exact:</span><code>{paddedResult.cubeRootIsExact ? 'Yes' : 'No ✗'}</code></div>
-                  <div className="dh-result__row"><span>Recovered:</span><code>"{paddedResult.attackRecovered}"</code></div>
+                  {!paddedCubeResult && (
+                    <div style={{ color: 'var(--gold)', fontWeight: 600, marginTop: '0.3rem' }}>
+                      👆 Click "∛ Cube Root (PKCS)" to attempt recovery...
+                    </div>
+                  )}
                 </div>
-                <div className={`dh-match ${paddedResult.failed ? 'dh-match--yes' : 'dh-match--no'}`}>
-                  {paddedResult.note}
-                </div>
+
+                {paddedCubeResult && (
+                  <div style={{ marginTop: '0.3rem' }}>
+                    <div className="mall-side mall-side--secure">
+                      <h4 className="mall-side__title">∛ Cube Root (PKCS)</h4>
+                      <div className="dh-result__row"><span>Cube root exact:</span><code>{paddedCubeResult.cubeRootIsExact ? 'Yes' : 'No ✗'}</code></div>
+                      <div className="dh-result__row"><span>Recovered:</span><code>"{paddedCubeResult.attackRecovered}"</code></div>
+                    </div>
+                    <div className={`dh-match ${paddedResult.failed ? 'dh-match--yes' : 'dh-match--no'}`}>
+                      {paddedResult.note}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             {paddedResult?.error && (
@@ -230,9 +269,9 @@ export default function CRTPanel() {
                 </div>
 
                 <div className="demo-controls-row" style={{ marginTop: '0.3rem' }}>
-                  <button className="demo-btn" onClick={runVerify}>✅ Verify (20 msgs)</button>
+                  <button className="demo-btn" onClick={runVerify}>✅ Verify (100 msgs)</button>
                   <button className="demo-btn demo-btn--secondary" onClick={runBench} disabled={isRunning}>
-                    📊 Benchmark (200 dec)
+                    📊 Benchmark (1000 dec)
                   </button>
                 </div>
 

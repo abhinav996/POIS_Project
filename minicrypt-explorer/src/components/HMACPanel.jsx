@@ -10,6 +10,7 @@ export default function HMACPanel() {
   const [subTab, setSubTab] = useState('compare'); // compare | eufcma | cca | timing | backward
   const [message, setMessage] = useState('Transfer $100');
   const [suffix, setSuffix] = useState(' to Evil');
+  const [hashMode, setHashMode] = useState('dlp'); // dlp | sha256
   const [lenExtResult, setLenExtResult] = useState(null);
   const [eufcmaResult, setEufcmaResult] = useState(null);
   const [forgeryMsg, setForgeryMsg] = useState('forged_message');
@@ -77,11 +78,18 @@ export default function HMACPanel() {
               <label className="control-label">Suffix to extend:</label>
               <input className="control-input" value={suffix} onChange={e => setSuffix(e.target.value)} />
             </div>
+            <div className="control-group">
+              <label className="control-label">Underlying hash:</label>
+              <div className="mode-tabs" style={{ marginBottom: '0.3rem' }}>
+                <button className={`mode-tab ${hashMode === 'dlp' ? 'mode-tab--active' : ''}`} onClick={() => setHashMode('dlp')}>PA#8 DLP Hash</button>
+                <button className={`mode-tab ${hashMode === 'sha256' ? 'mode-tab--active' : ''}`} onClick={() => setHashMode('sha256')}>SHA-256 (placeholder)</button>
+              </div>
+            </div>
             <button className="demo-btn" onClick={runLenExt}>🔄 Run Comparison</button>
 
             {liveHmac && (
               <div className="demo-step-mini" style={{ marginTop: '0.4rem' }}>
-                <span className="demo-step-mini__label">HMAC tag</span>
+                <span className="demo-step-mini__label">HMAC tag ({hashMode === 'dlp' ? 'DLP Hash' : 'SHA-256 placeholder'})</span>
                 <code className="demo-step-mini__hex">{liveHmac.tagHex}</code>
               </div>
             )}
@@ -95,8 +103,8 @@ export default function HMACPanel() {
                     <div>Tag: <code>{lenExtResult.naive.tag}</code></div>
                     <div>Extended: <code>{lenExtResult.naive.extendedTag}</code></div>
                     <div>Message: {lenExtResult.naive.extendedMsg}</div>
-                    <div className="mall-side__verdict mall-side__verdict--fail">
-                      ⚠️ {lenExtResult.naive.note}
+                    <div className="mall-side__verdict mall-side__verdict--fail" style={{ marginTop: '0.3rem', padding: '0.3rem', background: 'rgba(255,80,80,0.15)', borderRadius: '4px', fontWeight: 700 }}>
+                      ⚠️ Forgery SUCCEEDED — attacker computed valid tag without knowing k!
                     </div>
                   </div>
                 </div>
@@ -109,8 +117,8 @@ export default function HMACPanel() {
                     <div>Attempted extension: <code>{lenExtResult.hmac.attemptedExtension}</code></div>
                     <div>Correct tag: <code>{lenExtResult.hmac.correctExtension}</code></div>
                     <div>Match: {lenExtResult.hmac.extensionMatches ? '❌ YES (bad!)' : '✅ NO (extension fails)'}</div>
-                    <div className="mall-side__verdict mall-side__verdict--pass">
-                      🔒 {lenExtResult.hmac.note}
+                    <div className="mall-side__verdict mall-side__verdict--pass" style={{ marginTop: '0.3rem', padding: '0.3rem', background: 'rgba(80,255,120,0.1)', borderRadius: '4px', fontWeight: 700 }}>
+                      🔒 Forgery FAILED — computing HMAC_k(m∥pad∥m') requires k.
                     </div>
                   </div>
                 </div>
@@ -230,19 +238,24 @@ export default function HMACPanel() {
         {subTab === 'timing' && (
           <div className="demo-steps">
             <h3 className="demo-steps__title">Constant-Time vs Naive Comparison</h3>
-            <p className="demo-comparison__note" style={{ marginBottom: '0.5rem' }}>
-              Naive comparison leaks position of first mismatch via timing. Secure comparison XORs all bytes.
-            </p>
+            <div style={{ background: 'rgba(255,255,255,0.04)', padding: '0.5rem', borderRadius: '6px', marginBottom: '0.5rem', fontSize: '0.72rem', lineHeight: 1.5 }}>
+              <strong>🚨 The Problem:</strong> A naive comparison exits early on the first mismatching byte. 
+              An attacker can measure response time to deduce <em>where</em> the first mismatch is, gradually 
+              guessing the correct tag byte-by-byte.
+              <br/><strong>✅ The Fix:</strong> <code>secureCompare(t1, t2)</code> XORs <em>all</em> bytes and checks if the result is zero. 
+              This takes the same time regardless of where bytes differ.
+            </div>
             <button className="demo-btn" onClick={runTiming}>⏱️ Run Timing Demo (10k iterations)</button>
 
             {timingResult && (
-              <div className="signed-list__scroll" style={{ maxHeight: '200px' }}>
+              <div style={{ marginTop: '0.5rem' }}>
                 <table className="birthday-table">
                   <thead>
                     <tr>
-                      <th>Mismatch at</th>
-                      <th>Naive (ms)</th>
-                      <th>Secure (ms)</th>
+                      <th>Mismatch at byte</th>
+                      <th>Naive time (ms)</th>
+                      <th>Secure time (ms)</th>
+                      <th>Leak indicator</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -251,12 +264,21 @@ export default function HMACPanel() {
                         <td>byte {r.mismatchPos}</td>
                         <td>{r.naiveMs}</td>
                         <td>{r.secureMs}</td>
+                        <td style={{ fontWeight: 600 }}>
+                          {r.mismatchPos === 0 
+                            ? <span style={{ color: 'var(--green)' }}>— baseline</span>
+                            : parseFloat(r.naiveMs) > parseFloat(timingResult.results[0].naiveMs) * 1.05
+                              ? <span style={{ color: 'var(--red)' }}>⚠️ Leaked ({((parseFloat(r.naiveMs) / parseFloat(timingResult.results[0].naiveMs) - 1) * 100).toFixed(1)}% slower)</span>
+                              : <span style={{ color: 'var(--text-muted)' }}>~same</span>
+                          }
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <div style={{ fontStyle: 'italic', fontSize: '0.7rem', marginTop: '0.3rem', color: 'var(--text-muted)' }}>
-                  {timingResult.message}
+                <div style={{ marginTop: '0.4rem', padding: '0.4rem', background: 'rgba(255,80,80,0.1)', borderRadius: '4px', fontSize: '0.7rem' }}>
+                  <strong>Naive:</strong> Time increases as mismatch moves later in the tag → attacker knows how many leading bytes are correct.<br/>
+                  <strong>Secure:</strong> Time is constant regardless of mismatch position → no information leaked.
                 </div>
               </div>
             )}

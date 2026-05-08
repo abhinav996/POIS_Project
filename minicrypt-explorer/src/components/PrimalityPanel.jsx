@@ -132,7 +132,7 @@ export default function PrimalityPanel() {
               <div className="control-group">
                 <label className="control-label">Bit length:</label>
                 <div className="birthday-slider-row">
-                  <input type="range" min="16" max="256" step="16" value={genBits}
+                  <input type="range" min="16" max="2048" step="16" value={genBits}
                     onChange={e => setGenBits(parseInt(e.target.value))} className="birthday-slider" />
                   <span className="birthday-slider__value">{genBits} bits</span>
                 </div>
@@ -225,7 +225,7 @@ export default function PrimalityPanel() {
             <div className="control-group">
               <label className="control-label">Bit length:</label>
               <div className="birthday-slider-row">
-                <input type="range" min="16" max="128" step="16" value={benchBits}
+                <input type="range" min="16" max="2048" step="16" value={benchBits}
                   onChange={e => setBenchBits(parseInt(e.target.value))} className="birthday-slider" />
                 <span className="birthday-slider__value">{benchBits} bits</span>
               </div>

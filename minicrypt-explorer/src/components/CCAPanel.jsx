@@ -12,7 +12,6 @@ export default function CCAPanel() {
   const [kM] = useState(() => bytesToHex(randomKey()));
   const [plaintext, setPlaintext] = useState('Transfer $100 to Alice');
   const [flipPos, setFlipPos] = useState(10);
-  const [mallResult, setMallResult] = useState(null);
   const [cca2Result, setCCA2Result] = useState(null);
   const [keySepResult, setKeySepResult] = useState(null);
   const [subTab, setSubTab] = useState('mall');
@@ -26,11 +25,14 @@ export default function CCAPanel() {
     if (!ccaEnc) return null;
     try { return CCA_Dec(kE, kM, ccaEnc.rHex, ccaEnc.cHex, ccaEnc.tagHex); } catch { return null; }
   }, [kE, kM, ccaEnc]);
-
-  const handleMalleability = () => {
-    const result = malleabilityDemo(plaintext, flipPos);
-    setMallResult(result);
-  };
+  // Live malleability comparison — recomputes whenever plaintext or flipPos changes
+  const mallResult = useMemo(() => {
+    try {
+      return malleabilityDemo(plaintext, flipPos);
+    } catch {
+      return null;
+    }
+  }, [plaintext, flipPos]);
 
   const handleCCA2 = () => {
     const result = runCCA2Game(20);
@@ -89,7 +91,6 @@ export default function CCAPanel() {
               <label className="control-label">Flip bit at byte position:</label>
               <input className="control-input" type="number" min="0" max="31" value={flipPos} onChange={e => setFlipPos(parseInt(e.target.value) || 0)} />
             </div>
-            <button className="demo-btn" onClick={handleMalleability}>🔨 Run Bit-Flip Attack</button>
 
             {mallResult && (
               <div className="mall-comparison">

@@ -16,12 +16,13 @@ import { merkleDamgard, bytesToHexLocal, hexToBytesLocal } from './merkleDamgard
 
 /**
  * DLP parameters for the CRHF.
- * g and ĥ = g^α for random α (α is discarded — nobody knows it).
- * Using the same group as PA#1 OWF for consistency.
+ * Uses verified safe prime from PA#1: p = 4294965887, q = 2147482943 (both prime).
+ * g = 3 generates the order-q subgroup.
+ * ĥ = g^α for a fixed α (pretend α is unknown — DLP-hard to recover).
  */
-const CRHF_P = DLP_P;          // prime modulus
-const CRHF_G = DLP_G;          // generator g
-const CRHF_Q = DLP_Q;          // group order
+const CRHF_P = DLP_P;          // safe prime modulus
+const CRHF_G = DLP_G;          // generator of order-q subgroup
+const CRHF_Q = DLP_Q;          // prime subgroup order (q is prime → Fermat inverse works)
 
 // ĥ = g^α mod p where α was randomly chosen and discarded
 // For the demo, we use a fixed α value (pretend it's unknown)
@@ -231,7 +232,8 @@ export function collisionImpliesDLP() {
   const dx = ((x1m - x2m) % CRHF_Q + CRHF_Q) % CRHF_Q;
   const dy = ((y2m - y1m) % CRHF_Q + CRHF_Q) % CRHF_Q;
   // α = dx / dy mod q = dx · dy^(-1) mod q
-  const dyInv = modPow(dy, CRHF_Q - 2n, CRHF_Q); // Fermat's little theorem
+  // Fermat's little theorem: a^(q-2) ≡ a^(-1) mod q (valid because q is prime)
+  const dyInv = modPow(dy, CRHF_Q - 2n, CRHF_Q);
   const recoveredAlpha = (dx * dyInv) % CRHF_Q;
 
   return {

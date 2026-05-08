@@ -100,9 +100,9 @@ export function verifyRaw(vk, mBigInt, sigma) {
  * Demonstrate multiplicative homomorphism on raw RSA:
  * σ₁ = m₁^d, σ₂ = m₂^d → σ₁·σ₂ = (m₁·m₂)^d = valid sig on m₁·m₂.
  */
-export function multiplicativeForgery(sk, vk) {
-  const m1 = 42n;
-  const m2 = 7n;
+export function multiplicativeForgery(sk, vk, m1 = 42n, m2 = 7n) {
+  m1 = BigInt(m1);
+  m2 = BigInt(m2);
   const m_product = (m1 * m2) % vk.N;
 
   // Get valid signatures on m1 and m2
@@ -173,7 +173,7 @@ export function tamperDemo(sk, vk, message) {
  * EUF-CMA signing oracle game.
  * Adversary queries oracle up to maxQueries times, then tries to forge.
  */
-export function eufCmaGame(sk, vk, maxQueries = 20) {
+export function eufCmaGame(sk, vk, maxQueries = 50) {
   const signedMessages = new Set();
   const oracleResponses = [];
 
